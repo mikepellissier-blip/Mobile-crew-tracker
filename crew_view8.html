@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crew Assignments</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<style>:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2320;--muted:#6b736e;--line:#dde1dc;--acc:#1f6b45;--accSoft:#e3f0e8;--warn:#a33b2b;--warnSoft:#f7e4e0}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--ink:#eef1ee;--muted:#9aa39d;--line:#2e3631;--acc:#5cbf8a;--accSoft:#1f3329;--warn:#e88673;--warnSoft:#3a221d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+header{padding:16px;background:var(--acc);color:#fff}header h1{margin:0;font-size:20px}header p{margin:2px 0 0;opacity:.85;font-size:13px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.when{font-size:13px;color:var(--muted)}.who{font-weight:600}
+</style></head><body>
+<header><h1>Crew Assignments</h1><p>LeafGuard Mobile installs</p><p><a href="calendar.html" style="color:#fff;font-weight:600">Crew calendar →</a></p></header>
+<main>
+  <div class="card"><div class="label">Out right now</div><div id="outs" class="sub"></div></div>
+  <div class="card"><div class="label">Recent assignments</div><div id="logList"></div></div>
+  <p class="sub" style="text-align:center">Updates automatically · <a href="calendar.html">Crew calendar</a></p>
+</main>
+<script>
+const SUPABASE_URL = "https://nixyuazdwhyjwrbjivdp.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5peHl1YXpkd2h5andyYmppdmRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3OTc0ODEsImV4cCI6MjEwNDM3MzQ4MX0.xOCe6qG37rTTQ7SaQra0BtF4Gbm_qbQMufUfqFBLEgs";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let OUT = [], LOG = [];
+async function loadAll(){
+  const { data, error } = await db.from('settings').select('key,value').in('key',['rot2_out','rot2_log']);
+  if (error) throw error;
+  const m = {}; (data||[]).forEach(r => m[r.key] = r.value);
+  try { if (m.rot2_out) OUT = JSON.parse(m.rot2_out); } catch(e){}
+  try { if (m.rot2_log) LOG = JSON.parse(m.rot2_log); } catch(e){}
+}
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtDate(d){ if(!d) return ''; const [y,m,dd]=d.split('-'); return `${+m}/${+dd}/${y.slice(2)}`; }
+const leadsOf = j => j.leads || (j.lead ? String(j.lead).split(' & ') : []);
+const helpersOf = j => j.helpers || (j.helper ? String(j.helper).split(' & ') : []);
+const $=id=>document.getElementById(id);
+function render(){
+  $('outs').textContent = OUT.length ? OUT.join(', ') : 'Everyone is in';
+  const jobs = LOG.filter(l=>l.type==='job' && leadsOf(l).length)
+    .sort((a,b)=>(a.assignedAt||a.id)-(b.assignedAt||b.id)).slice(-10).reverse();
+  $('logList').innerHTML = jobs.length ? jobs.map(l=>`<div class="row"><div class="when">${l.installDate?'Install '+fmtDate(l.installDate):'Closed '+fmtDate(l.date)}${l.customer?' · '+esc(l.customer):''}</div><div class="who">${esc(leadsOf(l).join(' & '))} + ${esc(helpersOf(l).join(' & '))}</div></div>`).join('') : '<p class="sub">No jobs yet.</p>';
+}
+const go=()=>loadAll().then(render).catch(()=>{});
+go(); setInterval(go,15000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) go(); });
+</script>
+</body></html>
